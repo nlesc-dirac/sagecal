@@ -85,3 +85,10 @@ sagecal_add_unit_test(test_fista)
 if(GLIB_PKG_FOUND) # readsky.c is only built with glib
   sagecal_add_unit_test(test_readsky LIBS dirac-radio)
 endif()
+
+# Phase 3: solvers. CPU builds only: with CUDA, lmfit.c/lbfgs.c/lbfgsb.c are
+# replaced by GPU versions (and lbfgs_fit has a different signature).
+if(NOT HAVE_CUDA)
+  sagecal_add_unit_test(test_lbfgs)
+  sagecal_add_unit_test(test_calibration LABELS slow TIMEOUT 300)
+endif()
