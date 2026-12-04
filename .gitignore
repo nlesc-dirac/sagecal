@@ -1,9 +1,9 @@
-build
-
 .idea
 .vscode
 
-build
+build*
+nocuda
+Notes
 
 */*.png
 */*.out
@@ -29,4 +29,3 @@ test/extended_*.*
 */*/*/*.swo
 */*/*/*.out
 */*/*/*.output
-

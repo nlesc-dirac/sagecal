@@ -36,14 +36,14 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build ccache pkg-config libcfitsio-dev libopenblas-dev wcslib-dev libglib2.0-dev libcasa-casa7t64 casacore-dev casacore-data casacore-tools libopenmpi-dev libfftw3-dev
+          sudo apt-get install -y build-essential cmake ninja-build ccache pkg-config libcfitsio-dev libopenblas-dev wcslib-dev libglib2.0-dev libcasa-casa9 casacore-dev casacore-data casacore-tools libopenmpi-dev libfftw3-dev
 
       - name: Setup CUDA toolkit (matrix.cuda == true)
         if: matrix.cuda
         uses: Jimver/cuda-toolkit@v0.2.36
         id: cuda-toolkit
         with:
-          cuda: '13.2.0'
+          cuda: '13.3.1'
 
       - name: Configure CMake
         shell: bash
