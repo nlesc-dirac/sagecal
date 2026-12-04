@@ -67,7 +67,7 @@ ring_contrib(void*dd, double u, double v, double w) {
   up=u*(dp->cxi)-v*(dp->cphi)*(dp->sxi)+w*(dp->sphi)*(dp->sxi);
   vp=u*(dp->sxi)+v*(dp->cphi)*(dp->cxi)-w*(dp->sphi)*(dp->cxi);
 
-  a=dp->eX; /* diameter */ 
+  a=dp->eX; /* radius (README: "Ring radius") */ 
   b=sqrt(up*up+vp*vp)*a*2.0*M_PI; 
 
   return j0(b);
@@ -82,10 +82,14 @@ disk_contrib(void*dd, double u, double v, double w) {
   up=u*(dp->cxi)-v*(dp->cphi)*(dp->sxi)+w*(dp->sphi)*(dp->sxi);
   vp=u*(dp->sxi)+v*(dp->cphi)*(dp->cxi)-w*(dp->sphi)*(dp->cxi);
 
-  a=dp->eX; /* diameter */ 
+  a=dp->eX; /* radius (README: "Disk radius") */ 
   b=sqrt(up*up+vp*vp)*a*2.0*M_PI; 
 
-  return j1(b);
+  /* uniform disk of unit flux: 2 J1(b)/b, which is 1 at zero spacing */
+  if (b<1e-8) {
+    return 1.0;
+  }
+  return 2.0*j1(b)/b;
 }
 
 /* time smearing TMS eq. 6.80 for EW-array formula 
@@ -177,7 +181,7 @@ predict_threadfn(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -413,7 +417,7 @@ precal_threadfn(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -652,7 +656,7 @@ precal_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -687,12 +691,23 @@ precal_threadfn_multifreq(void *data) {
      }
 
 
-     /* flux of each source, at each freq */
+     /* flux of each source, at this channel's frequency freq0:
+        S(f)=S0 exp(a x + b x^2 + c x^3), x=ln(f/f0) (sI..sV are only valid
+        at the reference frequency of the data, not at every channel) */
      for (cn=0; cn<t->carr[cm].N; cn++) {
-       II[cn]=t->carr[cm].sI[cn];
-       QQ[cn]=t->carr[cm].sQ[cn];
-       UU[cn]=t->carr[cm].sU[cn];
-       VV[cn]=t->carr[cm].sV[cn];
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
+         double fratio=log(freq0/t->carr[cm].f0[cn]);
+         double sfac=exp((t->carr[cm].spec_idx[cn]+(t->carr[cm].spec_idx1[cn]+t->carr[cm].spec_idx2[cn]*fratio)*fratio)*fratio);
+         II[cn]=t->carr[cm].sI0[cn]*sfac;
+         QQ[cn]=t->carr[cm].sQ0[cn]*sfac;
+         UU[cn]=t->carr[cm].sU0[cn]*sfac;
+         VV[cn]=t->carr[cm].sV0[cn]*sfac;
+       } else {
+         II[cn]=t->carr[cm].sI[cn];
+         QQ[cn]=t->carr[cm].sQ[cn];
+         UU[cn]=t->carr[cm].sU[cn];
+         VV[cn]=t->carr[cm].sV[cn];
+       }
      }
 
 

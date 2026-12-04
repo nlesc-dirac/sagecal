@@ -89,7 +89,7 @@ shapelet_pred_threadfn(void *data) {
    /* freq smearing */
    if (Gn!=0.0) {
      double smfac=Gn*fdelta2;
-     Gn =fabs(sin(smfac)/smfac);
+     Gn =fabs((smfac!=0.0?sin(smfac)/smfac:1.0));
    } else {
      Gn =1.0;
    }
@@ -197,7 +197,7 @@ shapelet_pred_threadfn_cuda(void *data) {
    /* freq smearing */
    if (Gn!=0.0) {
      double smfac=Gn*fdelta2;
-     Gn =fabs(sin(smfac)/smfac);
+     Gn =fabs((smfac!=0.0?sin(smfac)/smfac:1.0));
    } else {
      Gn =1.0;
    }

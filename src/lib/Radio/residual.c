@@ -415,7 +415,7 @@ residual_threadfn_onefreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -455,7 +455,7 @@ residual_threadfn_onefreq(void *data) {
      /* flux of each source, at each freq */
      for (cn=0; cn<t->carr[cm].N; cn++) {
        /* coherencies are NOT scaled by 1/2, with spectral index */
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          double fratio1=fratio*fratio;
          double fratio2=fratio1*fratio;
@@ -784,7 +784,7 @@ residual_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -821,7 +821,7 @@ residual_threadfn_multifreq(void *data) {
 
      for (cn=0; cn<t->carr[cm].N; cn++) {
        /* coherencies are NOT scaled by 1/2, with spectral index */
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          double fratio1=fratio*fratio;
          double fratio2=fratio1*fratio;
@@ -1138,7 +1138,7 @@ visibilities_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -1176,7 +1176,7 @@ visibilities_threadfn_multifreq(void *data) {
      /* flux of each source, at each freq */
      for (cn=0; cn<t->carr[cm].N; cn++) {
        /* coherencies are NOT scaled by 1/2, with spectral index */
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          double fratio1=fratio*fratio;
          double fratio2=fratio1*fratio;
@@ -1235,14 +1235,17 @@ visibilities_threadfn_multifreq(void *data) {
 
 /***********************************************/
       /* add to baseline visibilities */
-      t->x[8*ci+cf*Ntilebase*8]+=creal(C[0]);
-      t->x[8*ci+1+cf*Ntilebase*8]+=cimag(C[0]);
-      t->x[8*ci+2+cf*Ntilebase*8]+=creal(C[1]);
-      t->x[8*ci+3+cf*Ntilebase*8]+=cimag(C[1]);
-      t->x[8*ci+4+cf*Ntilebase*8]+=creal(C[2]);
-      t->x[8*ci+5+cf*Ntilebase*8]+=cimag(C[2]);
-      t->x[8*ci+6+cf*Ntilebase*8]+=creal(C[3]);
-      t->x[8*ci+7+cf*Ntilebase*8]+=cimag(C[3]);
+      /* SIMUL_ONLY (x was zeroed) and SIMUL_ADD add the model,
+         SIMUL_SUB subtracts it */
+      double sgn=(t->add_to_data==SIMUL_SUB?-1.0:1.0);
+      t->x[8*ci+cf*Ntilebase*8]+=sgn*creal(C[0]);
+      t->x[8*ci+1+cf*Ntilebase*8]+=sgn*cimag(C[0]);
+      t->x[8*ci+2+cf*Ntilebase*8]+=sgn*creal(C[1]);
+      t->x[8*ci+3+cf*Ntilebase*8]+=sgn*cimag(C[1]);
+      t->x[8*ci+4+cf*Ntilebase*8]+=sgn*creal(C[2]);
+      t->x[8*ci+5+cf*Ntilebase*8]+=sgn*cimag(C[2]);
+      t->x[8*ci+6+cf*Ntilebase*8]+=sgn*creal(C[3]);
+      t->x[8*ci+7+cf*Ntilebase*8]+=sgn*cimag(C[3]);
      }
    }
 
@@ -1452,7 +1455,7 @@ predictwithgain_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -1490,7 +1493,7 @@ predictwithgain_threadfn_multifreq(void *data) {
      /* flux of each source, at each freq */
      for (cn=0; cn<t->carr[cm].N; cn++) {
        /* coherencies are NOT scaled by 1/2, with spectral index */
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          double fratio1=fratio*fratio;
          double fratio2=fratio1*fratio;
