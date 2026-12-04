@@ -1,0 +1,9 @@
+## LSM sky model used by test_readsky.c (format 0)
+## name h m s d m s I Q U V spectral_index RM extent_X(rad) extent_Y(rad) pos_angle(rad) freq0
+# phase centre source
+P1C1  0  0  0.0  51  0  0.0  10.0  0.0  0.0  0.0   0.0  0  0     0     0    150e6
+
+P2    1  0  0.0  -0 30  0.0   5.0  1.0 -2.0  0.0  -0.7  0  0     0     0    120e6
+G3    0 30  0.0  50 30  0.0   2.0  0.0  0.0  0.0   0.0  0  0.01  0.005 0.3  150e6
+D4   23 59  0.0  52  0  0.0   1.0  0.0  0.0  0.0   0.0  0  0.002 0     0    150e6
+r5   -0 10  0.0  51 10  0.0   3.0  0.0  0.0  0.0   0.0  0  0.003 0     0    150e6

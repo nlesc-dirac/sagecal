@@ -77,3 +77,11 @@ sagecal_add_unit_test(test_baselines)
 sagecal_add_unit_test(test_updatenu)
 sagecal_add_unit_test(test_transforms LIBS dirac-radio)
 sagecal_add_unit_test(test_textparse LIBS dirac-radio)
+
+# Phase 2: maths building blocks and sky model reading
+sagecal_add_unit_test(test_consensus_poly)
+sagecal_add_unit_test(test_manifold)
+sagecal_add_unit_test(test_fista)
+if(GLIB_PKG_FOUND) # readsky.c is only built with glib
+  sagecal_add_unit_test(test_readsky LIBS dirac-radio)
+endif()

@@ -99,7 +99,7 @@ update_spatialreg_fista(complex double *Z, complex double *Zbar, complex double 
     t=(1.0+sqrt(1.0+4.0*t*t))*0.5;
     /* Zold <= Zold-Z */
     my_caxpy(2*Npoly*N*2*G, Z, -1.0, Zold);
-    printf("FISTA %d ||grad||=%lf ||Z-Zold||=%lf\n",it,my_dnrm2(2*2*Npoly*N*2*G,(double*)gradf),my_dnrm2(2*2*Npoly*N*2*G,(double*)Zold)/my_dnrm2(2*2*Npoly*N*2*G,(double*)Z));
+    //printf("FISTA %d ||grad||=%lf ||Z-Zold||=%lf\n",it,my_dnrm2(2*2*Npoly*N*2*G,(double*)gradf),my_dnrm2(2*2*Npoly*N*2*G,(double*)Zold)/my_dnrm2(2*2*Npoly*N*2*G,(double*)Z));
     /* update Y = Z + (told-1)/t(Z-Zold) */
     memcpy(Y,Z,2*Npoly*N*2*G*sizeof(complex double));
     double scalefac=(t0-1.0)/t;
@@ -203,7 +203,7 @@ update_spatialreg_fista_with_diffconstraint(complex double *Z, complex double *Z
     t=(1.0+sqrt(1.0+4.0*t*t))*0.5;
     /* Zold=Z-Zold */
     my_caxpy(2*Npoly*N*2*G, Z, -1.0, Zold);
-    printf("FISTA %d ||grad||=%lf ||Z-Zold||=%lf\n",it,my_dnrm2(2*2*Npoly*N*2*G,(double*)gradf),my_dnrm2(2*2*Npoly*N*2*G,(double*)Zold)/my_dnrm2(2*2*Npoly*N*2*G,(double*)Z));
+    //printf("FISTA %d ||grad||=%lf ||Z-Zold||=%lf\n",it,my_dnrm2(2*2*Npoly*N*2*G,(double*)gradf),my_dnrm2(2*2*Npoly*N*2*G,(double*)Zold)/my_dnrm2(2*2*Npoly*N*2*G,(double*)Z));
     /* update Y = Z + (told-1)/t(Z-Zold) */
     memcpy(Y,Z,2*Npoly*N*2*G*sizeof(complex double));
     double scalefac=(t0-1.0)/t;
@@ -284,10 +284,10 @@ accel_proj_grad(
     /* gold <= grad() */
     grad_func(xold,gold,m,adata);
     /* check if none of grad is NaN, then break loop */
-    int grad_ok=0;
+    int grad_ok=1;
     for (int ci=0; ci<m; ci++) {
       if (isnan(gold[ci])) {
-        grad_ok=1;
+        grad_ok=0;
         break;
       }
     }
@@ -343,7 +343,10 @@ accel_proj_grad(
      my_dcopy(m,g,1,dg,1);
      my_daxpy(m,gold,-1.0,dg); 
      double y2=my_dnrm2(m,dx);
-     double t_hat=0.5*y2*y2/fabs(my_ddot(m,dx,dg)+eps);
+     /* no additive guard here: near convergence dx.dg is far below eps,
+        which made t collapse and stop the iterations early */
+     double dxdg=fabs(my_ddot(m,dx,dg));
+     double t_hat=(dxdg>0.0?0.5*y2*y2/dxdg:alpha*t);
      t=MIN(alpha*t,MAX(beta*t,t_hat));
   }
 

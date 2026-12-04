@@ -428,6 +428,16 @@ sum_inv_fed_threadfn(void *data) {
     exit(1);
    }
 
+   /* the sum is symmetric positive semi-definite, so U holds its eigenvectors
+      and (sum + alpha I)^-1 = U diag(1/(S+alpha)) U^T. VT cannot be used here:
+      for zero singular values its null-space vectors need not match U's,
+      and those directions get the non-zero weight 1/alpha */
+   int cj;
+   for (ci=0; ci<t->Npoly; ci++) {
+    for (cj=0; cj<t->Npoly; cj++) {
+     VT[ci+cj*t->Npoly]=U[cj+ci*t->Npoly];
+    }
+   }
    /* find 1/singular values, and multiply columns of U with new singular values */
    for (ci=0; ci<t->Npoly; ci++) {
     if (S[ci]>CLM_EPSILON) {

@@ -1,0 +1,5 @@
+# cluster_id  chunks  sources...
+1   1  P1C1 P2
+
+-2  3  G3
+3   1  D4 r5
