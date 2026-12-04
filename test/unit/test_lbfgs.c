@@ -148,34 +148,50 @@ test_lbfgsb_start_outside_box_is_projected(void) {
   }
 }
 
+/* Stochastic LBFGS over 4 minibatches that touch disjoint variables.
+   Regression: once a minibatch converged to machine precision, a step could
+   round to zero and store a curvature pair s=y=0 (rho=inf). Its NaN scaling
+   then blocked every later minibatch, which never moved again. Whether that
+   happened depended on rounding (BLAS vendor, tiny changes of the start), so
+   several starting points are tried; offsets 1e-12 and 1e-6 hit it here. */
 static void
 test_lbfgs_minibatch_converges(void) {
   enum { m = 40, Nmb = 4, Nepoch = 30 };
-  rb_data_t d = {100.0, NULL, 0, 0};
-  persistent_data_t pt;
-  double p[m], ones[m];
-  int e, b;
-  fill(p, m, -1.0);
-  fill(ones, m, 1.0);
-  lbfgs_persist_init(&pt, Nmb, m, m / 2, 5, 2);
-  /* the minibatches partition the m/2 terms */
-  int total = 0;
-  for (b = 0; b < Nmb; b++) {
-    CHECK_EQ_INT(pt.offsets[b], total);
-    total += pt.lengths[b];
-  }
-  CHECK_EQ_INT(total, m / 2);
-  d.pt = &pt;
-  for (e = 0; e < Nepoch; e++)
-    for (b = 0; b < Nmb; b++) {
-      pt.offset = pt.offsets[b];
-      pt.nlen = pt.lengths[b];
-      lbfgs_fit(rosenbrock, rosenbrock_grad, p, m, 100, 5, &d, &pt);
+  static const double offsets[] = {0.0, 1e-12, 1e-6};
+  int k, e, b, i;
+  for (k = 0; k < 3; k++) {
+    rb_data_t d = {100.0, NULL, 0, 0};
+    persistent_data_t pt;
+    double p[m];
+    fill(p, m, -1.0);
+    p[0] += offsets[k];
+    double f0 = rosenbrock(p, m, &d);
+    lbfgs_persist_init(&pt, Nmb, m, m / 2, 5, 2);
+    if (k == 0) {
+      /* the minibatches partition the m/2 terms */
+      int total = 0;
+      for (b = 0; b < Nmb; b++) {
+        CHECK_EQ_INT(pt.offsets[b], total);
+        total += pt.lengths[b];
+      }
+      CHECK_EQ_INT(total, m / 2);
     }
-  lbfgs_persist_clear(&pt);
-  /* stochastic: the curvature memory is shared between minibatches that touch
-     disjoint variables here, so convergence is much slower than full batch */
-  CHECK_ARRAY_CLOSE(p, ones, m, 1e-2, 0.0);
+    d.pt = &pt;
+    for (e = 0; e < Nepoch; e++)
+      for (b = 0; b < Nmb; b++) {
+        pt.offset = pt.offsets[b];
+        pt.nlen = pt.lengths[b];
+        lbfgs_fit(rosenbrock, rosenbrock_grad, p, m, 100, 5, &d, &pt);
+      }
+    lbfgs_persist_clear(&pt);
+    d.pt = NULL;
+    double f = rosenbrock(p, m, &d), worst = 0.0;
+    for (i = 0; i < m; i++) worst = fmax(worst, fabs(p[i] - 1.0));
+    fprintf(stderr, "  start offset %g: f/f0=%.2e max|p-1|=%.2e\n", offsets[k], f / f0, worst);
+    /* every minibatch made progress (a stuck one leaves f/f0 >= 0.25) */
+    CHECK(f < 1e-6 * f0);
+    CHECK(worst < 0.05);
+  }
 }
 
 static void
