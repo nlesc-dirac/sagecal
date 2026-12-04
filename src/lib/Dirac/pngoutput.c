@@ -28,7 +28,7 @@
 // This takes the float value 'val', converts it to red, green & blue values, then 
 // sets those values into the image memory buffer location pointed to by 'ptr'
 // ptr: 3 char array
-inline void 
+static inline void
 setRGB(unsigned char *ptr, float val) {
   int v = (int)(val * 767);
   if (v < 0) v = 0;

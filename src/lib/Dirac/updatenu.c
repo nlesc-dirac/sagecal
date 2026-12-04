@@ -205,7 +205,7 @@ update_w_and_nu(double nu0, double *w, double *ed, int N, int Nt, double nulow, 
   deltanu=(double)(nuhigh-nulow)/(double)Nd;
   Nthb0=(Nd+Nt-1)/Nt;
   /* check for too low number of values per thread, halve the threads */
-  if (Nthb0<=2) {
+  if (Nthb0<=2 && Nt>1) {
    Nt=Nt/2;
    Nthb0=(Nd+Nt-1)/Nt;
   }
@@ -234,7 +234,7 @@ update_w_and_nu(double nu0, double *w, double *ed, int N, int Nt, double nulow, 
   free(th_array);
   free(threaddata);
 
-  ci=my_idamin(Nd,q,1);
+  ci=my_idamin(Nd,q,1)-1; /* BLAS index is 1-based, q[0] is at nulow */
   thisnu=(nulow+(double)ci*deltanu);
 
   free(q);
@@ -299,7 +299,7 @@ update_nu(double logsumw, int Nd, int Nt, double nulow, double nuhigh, int p, do
   deltanu=(double)(nuhigh-nulow)/(double)Nd;
   Nthb0=(Nd+Nt-1)/Nt;
   /* check for too low number of values per thread, halve the threads */
-  if (Nthb0<=2) {
+  if (Nthb0<=2 && Nt>1) {
    Nt=Nt/2;
    Nthb0=(Nd+Nt-1)/Nt;
   }
@@ -330,7 +330,7 @@ update_nu(double logsumw, int Nd, int Nt, double nulow, double nuhigh, int p, do
   free(th_array);
   free(threaddata);
 
-  ci=my_idamin(Nd,q,1);
+  ci=my_idamin(Nd,q,1)-1; /* BLAS index is 1-based, q[0] is at nulow */
   thisnu=(nulow+((double)ci)*deltanu);
 
   free(q);
