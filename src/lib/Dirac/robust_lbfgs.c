@@ -596,7 +596,10 @@ func_grad(
   /* and calculate the residual x=xo-func */
   func(p,x,m,n,adata);
   /* calculate x<=x-xo */
-  my_daxpy(n,xo,-1.0,x);
+  /* x <= xo - x: cpu_calc_deriv() assumes the residual xo-func (see its
+     vec(-J C J^H) derivative); with func-xo the gradient had the wrong sign */
+  my_dscal(n,-1.0,x);
+  my_daxpy(n,xo,1.0,x);
 
   /* setup threads */
   pthread_attr_init(&attr);
