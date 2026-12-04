@@ -28,7 +28,7 @@ jobs:
       - name: Cache build dir
         uses: actions/cache@v4
         with:
-          path: build-${{ matrix.cuda }}
+          path: ${{ matrix.cuda && 'build-cuda' || 'build-cpu' }}
           key: ${{ runner.os }}-build-${{ matrix.cuda }}-${{ hashFiles('**/CMakeLists.txt') }}
           restore-keys: ${{ runner.os }}-build-${{ matrix.cuda }}-
 
@@ -71,15 +71,13 @@ jobs:
           fi
           cmake --build "$BUILD_DIR" -- -j$(nproc)
 
+      # Hosted runners have no GPU/driver, so CUDA builds are compile-only.
       - name: Run tests (if available)
+        if: ${{ !matrix.cuda }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ matrix.cuda }}" = "true" ]; then
-            BUILD_DIR=build-cuda
-          else
-            BUILD_DIR=build-cpu
-          fi
+          BUILD_DIR=build-cpu
           if [ -f "$BUILD_DIR/CTestTestfile.cmake" ]; then
             cd "$BUILD_DIR" && ctest --output-on-failure
           else
