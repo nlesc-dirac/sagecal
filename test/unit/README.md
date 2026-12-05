@@ -69,3 +69,27 @@ Tests run with `test/unit/` as the working directory, so put small input files u
 - Use a fixed seed in every test; never call `time()` or `rand()`.
 - Keep each executable under a few seconds. Mark anything longer with `LABELS slow`.
 - For threaded routines, test with `Nt = 1` and with `Nt` larger than the work size.
+
+## GPU, sanitizer and integration tests
+
+- **`test_cuda`** (label `cuda`, built only with `-DHAVE_CUDA=ON`) runs the GPU prediction, residual and coherency routines on the same inputs as the CPU ones and requires agreement to `1e-3` of the largest visibility, since the kernels partly use single precision. It also checks the GPU disk model against `2 J1(x)/x` and that `select_work_gpu()` returns a device that exists. It skips (exit 77) on machines without a GPU, such as the hosted CI runners.
+
+  ```console
+  cmake -S . -B build-cuda -DHAVE_CUDA=ON && cmake --build build-cuda
+  ctest --test-dir build-cuda -L cuda --output-on-failure
+  ```
+
+- **`test_barrier`** covers `barrier.c`. CPU builds compile the source into the test directly, because the library only includes it in CUDA builds.
+- **`integration_sm_ms`** (label `integration`, full build only, i.e. `LIB_ONLY=OFF`) untars `test/Calibration/sm.ms.tar` into `<build>/test/integration`, runs `sagecal` (or `sagecal_gpu`) with the options from `dosage.sh`, and checks the residuals against the recorded run in `sm.ms.output`. It checks for finite residuals, a 10x drop on the first solve, no interval getting worse, and a median final residual below 0.02 (the reference is about 0.0065). The script lives in `integration/run_sm_ms.sh`.
+
+  ```console
+  ctest --test-dir build -L integration --output-on-failure
+  ```
+
+- **Sanitizers**: the CI `sanitizers` job builds with `LIB_ONLY=ON`, Debug, `-fsanitize=address,undefined`, and runs `ctest -L unit`. To do the same locally:
+
+  ```console
+  cmake -S . -B build-asan -DLIB_ONLY=ON -DCMAKE_BUILD_TYPE=Debug \
+        -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+  cmake --build build-asan && ctest --test-dir build-asan -L unit
+  ```
