@@ -836,17 +836,17 @@ double phterm0, double sI0f, double sQ0f, double sU0f, double sV0f, double spec_
      } 
      if (sQ0f>0.0) {
         Qf=exp(log(sQ0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sQ0f<0.0) {
         Qf=-exp(log(-sQ0f)+cm);
      } 
      if (sU0f>0.0) {
         Uf=exp(log(sU0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sU0f<0.0) {
         Uf=-exp(log(-sU0f)+cm);
      } 
      if (sV0f>0.0) {
         Vf=exp(log(sV0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sV0f<0.0) {
         Vf=-exp(log(-sV0f)+cm);
      }
      } else {

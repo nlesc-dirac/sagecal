@@ -1072,6 +1072,9 @@ visibilities_threadfn_multifreq(void *data) {
  int ci,cm,cf,cn;
  double freq0;
  double fdelta2=t->fdelta*0.5;
+ /* SIMUL_ONLY (x was zeroed) and SIMUL_ADD add the model,
+    SIMUL_SUB subtracts it */
+ const double sgn=(t->add_to_data==SIMUL_SUB?-1.0:1.0);
 
  complex double C[4];
  int M=(t->M);
@@ -1234,10 +1237,7 @@ visibilities_threadfn_multifreq(void *data) {
      free(VV);
 
 /***********************************************/
-      /* add to baseline visibilities */
-      /* SIMUL_ONLY (x was zeroed) and SIMUL_ADD add the model,
-         SIMUL_SUB subtracts it */
-      double sgn=(t->add_to_data==SIMUL_SUB?-1.0:1.0);
+      /* add to baseline visibilities (sgn: see top) */
       t->x[8*ci+cf*Ntilebase*8]+=sgn*creal(C[0]);
       t->x[8*ci+1+cf*Ntilebase*8]+=sgn*cimag(C[0]);
       t->x[8*ci+2+cf*Ntilebase*8]+=sgn*creal(C[1]);

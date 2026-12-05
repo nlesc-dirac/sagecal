@@ -8,10 +8,15 @@
  * The GPU kernels work partly in single precision, so the comparison is
  * relative to the largest visibility: max|gpu-cpu| <= RTOL * max|cpu|.
  *
- * Covered:
- *  - predict_visibilities_multifreq_withbeam_gpu  (SIMUL_ONLY/ADD/SUB, smearing)
- *  - calculate_residuals_multifreq_withbeam_gpu   (with random Jones solutions)
- *  - precalculate_coherencies_multifreq_withbeam_gpu
+ * Sources have spectral indices and random-sign Q, U, V (this caught the GPU
+ * using the sign of I for Q, U, V in compute_prodterm_multifreq).
+ *
+ * Covered (CPU reference in brackets):
+ *  - predict_visibilities_multifreq_withbeam_gpu  (predict_visibilities_multifreq;
+ *    SIMUL_ONLY/ADD/SUB, smearing)
+ *  - calculate_residuals_multifreq_withbeam_gpu   (calculate_residuals_multifreq,
+ *    with random Jones solutions)
+ *  - precalculate_coherencies_multifreq_withbeam_gpu (precalculate_coherencies_multifreq)
  *  - the GPU uniform-disk model against 2 J1(x)/x (predict_model.cu)
  *  - select_work_gpu() returns an existing device (load_balance.c)
  *
@@ -127,11 +132,14 @@ max_diff(const double *a, const double *b, size_t n) {
   return mx;
 }
 
+/* CPU reference: with the beam off the application uses the plain CPU routines
+   (the CPU *_withbeam variants are only called with a beam, and print
+   "Invalid mode for beam calculation" for DOBEAM_NONE), while the GPU
+   *_withbeam_gpu routines are called with any doBeam value */
 static int
 predict_cpu(uvset_t *s, double *x, clus_source_t *c, int M, double *freqs, int Nchan, double fdelta, int add) {
-  return predict_visibilities_multifreq_withbeam(s->u, s->v, s->w, x, s->N, s->Nbase, s->tilesz, s->barr, c, M, freqs,
-                                                 Nchan, fdelta, 0.0, 0.0, STAT_NONE, 0, 0, 0, 0, F0, NULL, NULL, NULL,
-                                                 NULL, NULL, NULL, NULL, NULL, DOBEAM_NONE, NT, add);
+  return predict_visibilities_multifreq(s->u, s->v, s->w, x, s->N, s->Nbase, s->tilesz, s->barr, c, M, freqs, Nchan,
+                                        fdelta, 0.0, 0.0, NT, add);
 }
 
 static int
@@ -210,9 +218,8 @@ test_residuals_gpu_matches_cpu(void) {
   double *xc = tu_calloc(n, sizeof(double)), *xg = tu_calloc(n, sizeof(double));
   tu_fill_uniform(&r, xc, n, -5.0, 5.0);
   memcpy(xg, xc, n * sizeof(double));
-  calculate_residuals_multifreq_withbeam(s.u, s.v, s.w, p, xc, s.N, s.Nbase, s.tilesz, s.barr, c, M, freqs, Nchan, 0.0,
-                                         0.0, 0.0, STAT_NONE, 0, 0, 0, 0, F0, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-                                         NULL, DOBEAM_NONE, NT, -99999, 0.0, 0);
+  calculate_residuals_multifreq(s.u, s.v, s.w, p, xc, s.N, s.Nbase, s.tilesz, s.barr, c, M, freqs, Nchan, 0.0, 0.0, 0.0,
+                                NT, -99999, 0.0, 0);
   calculate_residuals_multifreq_withbeam_gpu(s.u, s.v, s.w, p, xg, s.N, s.Nbase, s.tilesz, s.barr, c, M, freqs, Nchan,
                                              0.0, 0.0, 0.0, STAT_NONE, 0, 0, 0, 0, F0, NULL, NULL, NULL, NULL, NULL,
                                              NULL, NULL, NULL, DOBEAM_NONE, NT, -99999, 0.0, 0);
@@ -245,9 +252,8 @@ test_coherencies_gpu_matches_cpu(void) {
   complex double *cc = tu_calloc(n, sizeof(complex double)), *cg = tu_calloc(n, sizeof(complex double));
   /* uv cut that flags some baselines: both paths must flag the same ones */
   double uvmin = 50.0, uvmax = 450.0;
-  precalculate_coherencies_multifreq_withbeam(s.u, s.v, s.w, cc, s.N, s.nb, s.barr, c, M, freqs, Nchan, 0.0, 0.0, 0.0,
-                                              uvmin, uvmax, STAT_NONE, 0, 0, 0, 0, F0, NULL, NULL, NULL, s.tilesz,
-                                              NULL, NULL, NULL, NULL, NULL, DOBEAM_NONE, NT);
+  precalculate_coherencies_multifreq(s.u, s.v, s.w, cc, s.N, s.nb, s.barr, c, M, freqs, Nchan, 0.0, 0.0, 0.0, uvmin,
+                                     uvmax, NT);
   precalculate_coherencies_multifreq_withbeam_gpu(s.u, s.v, s.w, cg, s.N, s.nb, barr_g, c, M, freqs, Nchan, 0.0, 0.0,
                                                   0.0, uvmin, uvmax, STAT_NONE, 0, 0, 0, 0, F0, NULL, NULL, NULL,
                                                   s.tilesz, NULL, NULL, NULL, NULL, NULL, DOBEAM_NONE, NT);

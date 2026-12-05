@@ -3785,7 +3785,11 @@ precalculate_coherencies_multifreq_withbeam_gpu(double *u, double *v, double *w,
      threaddata1[nth].v=&(v[ci]);
      threaddata1[nth].w=&(w[ci]);
      threaddata1[nth].uvmin=uvmin;
-     threaddata1[nth].uvmax=uvmax;
+     /* same rule as precalculate_coherencies_multifreq() on the CPU: keep a
+        baseline only if all channels are within [uvmin,uvmax], i.e. test uvmin
+        at the lowest and uvmax at the highest frequency (freqs are ascending).
+        resetflags_threadfn() uses freq0 for both, so scale uvmax instead */
+     threaddata1[nth].uvmax=uvmax*freqs[0]/freqs[Nchan-1];
      threaddata1[nth].freq0=freqs[0]; /* use lowest freq */
 
      pthread_create(&th_array[nth],&attr,resetflags_threadfn,(void*)(&threaddata1[nth]));
