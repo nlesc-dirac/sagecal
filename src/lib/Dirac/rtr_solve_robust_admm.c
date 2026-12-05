@@ -1611,7 +1611,7 @@ rtr_solve_nocuda_robust_admm(
  gdata.nulow=robust_nulow;
  gdata.nuhigh=robust_nuhigh;
 
- double fx,norm_grad,Delta,fx_prop,rhonum,rhoden,rho;
+ double fx,norm_grad=0.0,Delta,fx_prop,rhonum,rhoden,rho;
  fx=fns_f(x,y,&gdata);
  double fx0=fx;
  int rsdstat=0;
