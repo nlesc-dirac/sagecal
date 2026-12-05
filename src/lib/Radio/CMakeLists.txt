@@ -94,6 +94,7 @@ if(HAVE_CUDA)
     endif()
 
     target_link_libraries(dirac-radio
+    dirac # static in CUDA builds: libdirac-radio.a needs libdirac.a after it
     ${BLAS_LIBRARIES}
     ${LAPACK_LIBRARIES}
     ${WCSLIB_LIBRARIES}

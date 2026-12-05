@@ -72,6 +72,17 @@ if(HAVE_CUDA)
 
     CUDA_INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR})
     CUDA_ADD_LIBRARY(dirac ${CUDA_SRC_FILES} Dirac.h)
+    # CUDA_ADD_LIBRARY makes a static library: record what it needs, so
+    # anything linking it (e.g. the unit tests) gets LAPACK/BLAS/CUDA after it
+    target_link_libraries(dirac
+       ${LAPACK_LIBRARIES}
+       ${BLAS_LIBRARIES}
+       ${CUDA_CUBLAS_LIBRARIES}
+       ${CUDA_cusolver_LIBRARY}
+       ${CUDA_cudadevrt_LIBRARY}
+       ${NVML_LIB_PATH}
+       ${CMAKE_THREAD_LIBS_INIT}
+       m)
 
     SET_TARGET_PROPERTIES(dirac PROPERTIES SOVERSION 0.0)
     SET_TARGET_PROPERTIES(dirac PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
