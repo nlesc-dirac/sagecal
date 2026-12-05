@@ -136,7 +136,7 @@ precal_threadfn(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -357,7 +357,7 @@ precal_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -993,7 +993,7 @@ visibilities_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -1039,7 +1039,7 @@ visibilities_threadfn_multifreq(void *data) {
 
 #pragma GCC ivdep
      for (cn=0; cn<t->carr[cm].N; cn++) {
-       if (t->carr[cm].spec_idx[cn]==0.0) {
+       if (t->carr[cm].spec_idx[cn]==0.0 && t->carr[cm].spec_idx1[cn]==0.0 && t->carr[cm].spec_idx2[cn]==0.0) {
          II[cn]=t->carr[cm].sI[cn];
          QQ[cn]=t->carr[cm].sQ[cn];
          UU[cn]=t->carr[cm].sU[cn];
@@ -1056,14 +1056,14 @@ visibilities_threadfn_multifreq(void *data) {
      }
 #pragma GCC ivdep
      for (cn=0; cn<t->carr[cm].N; cn++) {
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          tempfr[cn]=(t->carr[cm].spec_idx[cn]+(t->carr[cm].spec_idx1[cn]+t->carr[cm].spec_idx2[cn]*fratio)*fratio)*fratio;
        }
      }
 #pragma GCC ivdep
      for (cn=0; cn<t->carr[cm].N; cn++) {
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          /* catch -ve and 0 sI */
          II[cn]=t->carr[cm].sI0[cn]>0.0?exp(log(t->carr[cm].sI0[cn])+tempfr[cn])
 		 :(t->carr[cm].sI0[cn]==0.0?0.0:-exp(log(-t->carr[cm].sI0[cn])+tempfr[cn]));
@@ -1794,7 +1794,7 @@ residual_threadfn_multifreq(void *data) {
        /* freq smearing : extra term delta * sinc(delta/2 * phterm) */
        if (G[cn]!=0.0) {
          double smfac=G[cn]*fdelta2;
-         double sinph=sin(smfac)/smfac;
+         double sinph=(smfac!=0.0?sin(smfac)/smfac:1.0);
          G[cn]=fabs(sinph);
        } else {
          G[cn]=1.0;
@@ -1842,7 +1842,7 @@ residual_threadfn_multifreq(void *data) {
      /* flux of each source, at each freq */
      for (cn=0; cn<t->carr[cm].N; cn++) {
        /* coherencies are NOT scaled by 1/2, with spectral index */
-       if (t->carr[cm].spec_idx[cn]!=0.0) {
+       if (t->carr[cm].spec_idx[cn]!=0.0 || t->carr[cm].spec_idx1[cn]!=0.0 || t->carr[cm].spec_idx2[cn]!=0.0) {
          double fratio=log(freq0/t->carr[cm].f0[cn]);
          double fratio1=fratio*fratio;
          double fratio2=fratio1*fratio;

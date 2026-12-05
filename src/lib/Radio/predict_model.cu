@@ -651,10 +651,14 @@ disk_contrib__(int *dd, float u, float v, float w) {
   up=u*(dp->cxi)-v*(dp->cphi)*(dp->sxi)+w*(dp->sphi)*(dp->sxi);
   vp=u*(dp->sxi)+v*(dp->cphi)*(dp->cxi)-w*(dp->sphi)*(dp->cxi);
 
-  a=dp->eX; /* diameter */
+  a=dp->eX; /* radius */
   b=sqrtf(up*up+vp*vp)*a*2.0f*M_PIf;
 
-  return make_cuDoubleComplex((double)j1f(b),0.0);
+  /* uniform disk of unit flux: 2 J1(b)/b, -> 1 as b -> 0 (same as disk_contrib() in predict.c) */
+  if (b<1e-6f) {
+    return make_cuDoubleComplex(1.0,0.0);
+  }
+  return make_cuDoubleComplex((double)(2.0f*j1f(b)/b),0.0);
 }
 
 
@@ -832,17 +836,17 @@ double phterm0, double sI0f, double sQ0f, double sU0f, double sV0f, double spec_
      } 
      if (sQ0f>0.0) {
         Qf=exp(log(sQ0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sQ0f<0.0) {
         Qf=-exp(log(-sQ0f)+cm);
      } 
      if (sU0f>0.0) {
         Uf=exp(log(sU0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sU0f<0.0) {
         Uf=-exp(log(-sU0f)+cm);
      } 
      if (sV0f>0.0) {
         Vf=exp(log(sV0f)+cm);
-     } else if (sI0f<0.0) {
+     } else if (sV0f<0.0) {
         Vf=-exp(log(-sV0f)+cm);
      }
      } else {

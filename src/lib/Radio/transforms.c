@@ -103,7 +103,7 @@ References: Darin C. Koblick MATLAB code, based on
 int
 radec2azel(double ra, double dec, double longitude, double latitude, double time_jd, double *az, double *el) {
   double t_ut1=(time_jd-2451545.0)/36525.0;
-  double thetaGMST=67310.54841 + (876600.0*3600.0 + 8640184.812866)*t_ut1 + 0.093104*(t_ut1*t_ut1)-(6.2*10e-6)*(t_ut1*t_ut1*t_ut1);
+  double thetaGMST=67310.54841 + (876600.0*3600.0 + 8640184.812866)*t_ut1 + 0.093104*(t_ut1*t_ut1)-(6.2e-6)*(t_ut1*t_ut1*t_ut1);
   thetaGMST = fmod((fmod(thetaGMST,86400.0*(thetaGMST/fabs(thetaGMST)))/240.0),360.0);
   double thetaLST=thetaGMST+longitude*180.0*M_1_PI;
 
@@ -125,7 +125,7 @@ radec2azel(double ra, double dec, double longitude, double latitude, double time
    *az+=2.0*M_PI;
   }
 
-printf("%lf %lf %lf %lf %lf %lf %lf\n",ra,dec,longitude,latitude,time_jd,*az,*el);
+//printf("%lf %lf %lf %lf %lf %lf %lf\n",ra,dec,longitude,latitude,time_jd,*az,*el);
  return 0;
 }
 
@@ -138,9 +138,9 @@ printf("%lf %lf %lf %lf %lf %lf %lf\n",ra,dec,longitude,latitude,time_jd,*az,*el
 int
 jd2gmst(double time_jd, double *thetaGMST) {
   double t_ut1=(time_jd-2451545.0)/36525.0;
-  //double theta=67310.54841 + (876600.0*3600.0 + 8640184.812866)*t_ut1 + 0.093104*(t_ut1*t_ut1)-(6.2*10e-6)*(t_ut1*t_ut1*t_ut1);
+  //double theta=67310.54841 + (876600.0*3600.0 + 8640184.812866)*t_ut1 + 0.093104*(t_ut1*t_ut1)-(6.2e-6)*(t_ut1*t_ut1*t_ut1);
   /* use Horners rule */
-  double theta=67310.54841 + t_ut1*((876600.0*3600.0 + 8640184.812866) + t_ut1*(0.093104-(6.2*10e-6)*(t_ut1)));
+  double theta=67310.54841 + t_ut1*((876600.0*3600.0 + 8640184.812866) + t_ut1*(0.093104-(6.2e-6)*(t_ut1)));
   *thetaGMST = fmod((fmod(theta,86400.0*(theta/fabs(theta)))/240.0),360.0);
   return 0;
 }

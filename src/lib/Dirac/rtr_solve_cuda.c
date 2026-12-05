@@ -662,7 +662,7 @@ rtr_solve_cuda_fl(
  err=cudaMemcpy(xd, x, 8*N*sizeof(float), cudaMemcpyHostToDevice);
  checkCudaError(err,__FILE__,__LINE__);
 
- float fx,fx0,norm_grad,Delta,fx_prop,rhonum,rhoden,rho;
+ float fx,fx0,norm_grad=0.0,Delta,fx_prop,rhonum,rhoden,rho;
 
  /* count how many baselines contribute to each station, store (inverse) in iwd */
  count_baselines(Nbase,N,iw,&(dp->ddbase[2*(dp->Nbase)*(tileoff)]),dp->Nt);

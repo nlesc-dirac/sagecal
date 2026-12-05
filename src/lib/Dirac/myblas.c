@@ -209,13 +209,14 @@ __attribute__ ((target(MIC)))
     return idamin_(&N,x,&incx);
 #else
     /* workaround for some BLAS versions where this is missing */
-    /* find min value by hand */
-    double minx=fabs(x[0]); 
-    int idx=0;
-    for (int ci=incx; ci<N; ci+=incx) {
-       if (fabs(x[ci])<minx) {
-         minx=fabs(x[ci]);
-         idx=ci;
+    /* find min value by hand, return 1-based index like BLAS i?amin */
+    if (N<1 || incx<1) return 0;
+    double minx=fabs(x[0]);
+    int idx=1;
+    for (int ci=1; ci<N; ci++) {
+       if (fabs(x[ci*incx])<minx) {
+         minx=fabs(x[ci*incx]);
+         idx=ci+1;
        }
     }
     return idx;

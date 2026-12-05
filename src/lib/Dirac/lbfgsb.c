@@ -297,12 +297,15 @@ get_cauchy_point(double *x, double *g, double *x_low, double *x_high, int m, int
   /* keep a copy of fpp */
   double fpp0=-theta*fp;
   double dt_min=(fpp !=0.0 ? -fp/fpp : -fp/CLM_EPSILON);
-  /* find lowest index i where F[i] is positive (minimum t) */
+  /* find lowest index i where the breakpoint tt[F[i]] is positive (minimum t):
+     variables with tt=0 are already at a bound (their d was set to 0 in
+     get_breakpoints) and must not be treated as breakpoints, otherwise
+     g_b^2 is added to f' and the Cauchy step collapses to zero */
   int i=0;
-  while (i<m && F[i]<0.0) {i++;}
-  /* now we have a valid index i where F[i]>=0.0 */
-  int b=F[i];
-  double t=tt[b];
+  while (i<m && tt[F[i]]<CLM_EPSILON) {i++;}
+  /* now i==m (no free direction) or tt[F[i]]>0 */
+  int b=(i<m?F[i]:0);
+  double t=(i<m?tt[b]:CLM_DBL_MAX);
   double t_old=0.0;
   double dt=t-t_old;
 

@@ -61,14 +61,14 @@ typedef struct exinfo_gaussian_ {
 } exinfo_gaussian;
 
 typedef struct exinfo_disk_ {
-  double eX; /* diameter */
+  double eX; /* radius */
 
   double cxi,sxi,cphi,sphi; /* projection of [0,0,1] to [l,m,n] */
   int use_projection;
 } exinfo_disk;
 
 typedef struct exinfo_ring_ {
-  double eX; /* diameter */
+  double eX; /* radius */
 
   double cxi,sxi,cphi,sphi; /* projection of [0,0,1] to [l,m,n] */
   int use_projection;

@@ -28,7 +28,7 @@ jobs:
       - name: Cache build dir
         uses: actions/cache@v4
         with:
-          path: build-${{ matrix.cuda }}
+          path: ${{ matrix.cuda && 'build-cuda' || 'build-cpu' }}
           key: ${{ runner.os }}-build-${{ matrix.cuda }}-${{ hashFiles('**/CMakeLists.txt') }}
           restore-keys: ${{ runner.os }}-build-${{ matrix.cuda }}-
 
@@ -71,17 +71,54 @@ jobs:
           fi
           cmake --build "$BUILD_DIR" -- -j$(nproc)
 
-      - name: Run tests (if available)
+      # Hosted runners have no GPU/driver, so CUDA builds are compile-only
+      # (tests labelled "cuda" skip themselves when no device is present).
+      - name: Run unit tests
+        if: ${{ !matrix.cuda }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ matrix.cuda }}" = "true" ]; then
-            BUILD_DIR=build-cuda
-          else
-            BUILD_DIR=build-cpu
-          fi
-          if [ -f "$BUILD_DIR/CTestTestfile.cmake" ]; then
-            cd "$BUILD_DIR" && ctest --output-on-failure
-          else
-            echo "No CTest tests found in $BUILD_DIR; skipping test run"
-          fi
+          cd build-cpu && ctest --output-on-failure -L unit -j$(nproc)
+
+      # End-to-end calibration of test/Calibration/sm.ms with the sagecal binary
+      - name: Run integration test
+        if: ${{ !matrix.cuda }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build-cpu && ctest --output-on-failure -L integration
+
+  sanitizers:
+    name: Unit tests (Debug, ASan + UBSan)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gfortran cmake ninja-build pkg-config libcfitsio-dev libopenblas-dev libglib2.0-dev
+
+      # LIB_ONLY: libdirac + libdirac-radio and the unit tests, no casacore
+      - name: Configure CMake
+        shell: bash
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DLIB_ONLY=ON \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build
+        run: cmake --build build-asan -- -j$(nproc)
+
+      - name: Run unit tests
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          set -euo pipefail
+          cd build-asan && ctest --output-on-failure -L unit -j$(nproc)

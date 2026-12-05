@@ -754,6 +754,18 @@ lbfgs_fit_minibatch(
   }
 
 
+  /* the new curvature pair is built here and only copied into the
+     persistent storage once it is complete: an early exit must not leave a
+     half-written pair behind, because it is reused by later minibatches */
+  double *sk_new,*yk_new;
+  if ((sk_new=(double*)calloc((size_t)m,sizeof(double)))==0) {
+     fprintf(stderr,"%s: %d: no free memory\n",__FILE__,__LINE__);
+     exit(1);
+  }
+  if ((yk_new=(double*)calloc((size_t)m,sizeof(double)))==0) {
+     fprintf(stderr,"%s: %d: no free memory\n",__FILE__,__LINE__);
+     exit(1);
+  }
   /* use y,s pairs from the previous run */
   /* storage size mM x 1*/
   s=indata->s;
@@ -789,6 +801,7 @@ lbfgs_fit_minibatch(
 #endif
    /* increment global iteration count */
    indata->niter++;
+   int pair_stored=0;
    /* detect if we are at first iteration of a new batch */
    int batch_changed=(indata->niter>1 && ck==0);
    /* if the batch has changed, update running averages */
@@ -849,33 +862,46 @@ lbfgs_fit_minibatch(
    if (!batch_changed) {
    /* calculate sk=xk1-xk and yk=gk1-gk */
    /* sk=xk1 */ 
-   my_dcopy(m,xk1,1,&s[cm],1); 
+   my_dcopy(m,xk1,1,sk_new,1); 
    /* sk=sk-xk */
-   my_daxpy(m,xk,-1.0,&s[cm]);
+   my_daxpy(m,xk,-1.0,sk_new);
    /* yk=-gk */ 
-   my_dcopy(m,gk,1,&y[cm],1); 
-   my_dscal(m,-1.0,&y[cm]);
+   my_dcopy(m,gk,1,yk_new,1); 
+   my_dscal(m,-1.0,yk_new);
    }
 
    grad_func(xk1,gk,m,adata);
    gradnrm=my_dnrm2(m,gk);
    /* do a sanity check here */
    if (!isnormal(gradnrm) || gradnrm<CLM_STOP_THRESH) {
+     /* converged (gradient ~0): keep the accepted step */
+     if (isfinite(gradnrm)) {
+       my_dcopy(m,xk1,1,xk,1);
+     }
      break;
    }
  
    if (!batch_changed) {
    /* yk=yk+gk1 */
-   my_daxpy(m,gk,1.0,&y[cm]);
+   my_daxpy(m,gk,1.0,yk_new);
    
    /* yk = yk + lm0* sk, to create a trust region */
    double lm0=1e-6;
    if (gradnrm>1e3*lm0) {
-    my_daxpy(m,&s[cm],lm0,&y[cm]);
+    my_daxpy(m,sk_new,lm0,yk_new);
    }
    
-   /* calculate 1/yk^T*sk */
-   rho[ci]=1.0/my_ddot(m,&y[cm],&s[cm]);
+   /* the pair is complete: store it only if it carries usable curvature.
+      Near convergence the step can round to zero (s=y=0), which gives
+      rho=inf and a NaN scaling in mult_hessian; such a pair would stay in
+      the persistent memory and block all later minibatches */
+   double sy=my_ddot(m,yk_new,sk_new);
+   if (isfinite(sy) && sy>CLM_EPSILON*my_dnrm2(m,sk_new)*my_dnrm2(m,yk_new)) {
+    my_dcopy(m,sk_new,1,&s[cm],1);
+    my_dcopy(m,yk_new,1,&y[cm],1);
+    rho[ci]=1.0/sy;
+    pair_stored=1;
+   }
    }
 
    /* update xk=xk1 */
@@ -884,7 +910,7 @@ lbfgs_fit_minibatch(
    //printf("iter %d store %d\n",ck,cm);
    ck++;
   
-   if (!batch_changed) {
+   if (!batch_changed && pair_stored) {
    indata->nfilled=(indata->nfilled<M?indata->nfilled+1:M);
    /* increment storage appropriately */
    if (cm<(M-1)*m) {
@@ -917,6 +943,8 @@ lbfgs_fit_minibatch(
   free(xk1);
   free(xk);
   free(pk);
+  free(sk_new);
+  free(yk_new);
   return 0;
 }
 

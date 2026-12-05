@@ -42,6 +42,8 @@ random_pick(int maxval, taskhist *th) {
   double rat=(double)random()/(double)RAND_MAX;
   double y=rat*(double)(maxval+1);
   int x=(int)floor(y); 
+  /* random()==RAND_MAX gives rat==1, i.e. maxval+1 */
+  if (x>maxval) x=maxval;
   return x;
 }
 #endif
@@ -93,7 +95,7 @@ select_work_gpu(int max_gpu, taskhist *th) {
     retval=random_pick(max_gpu, th);
     /* if this matches the previous value, select again */
     pthread_mutex_lock(&th->prev_mutex);
-    while (retval==th->prev) {
+    while (max_gpu>0 && retval==th->prev) {
      retval=random_pick(max_gpu, th);
     }
 
@@ -110,10 +112,18 @@ select_work_gpu(int max_gpu, taskhist *th) {
     unsigned long long int max_free=0; /* max free memory */
     unsigned long long int min_free=ULLONG_MAX; /* max free memory */
     int ci;
+    /* do not query devices that do not exist (max_gpu comes from MAX_GPU_ID at build time) */
+    unsigned int ndev=0;
+    if (nvmlDeviceGetCount(&ndev)==NVML_SUCCESS && ndev>0 && (unsigned int)max_gpu+1>ndev) {
+      max_gpu=(int)ndev-1;
+    }
     for (ci=0; ci<=max_gpu; ci++) {
       result=nvmlDeviceGetHandleByIndex(ci, &device);
+      if (result!=NVML_SUCCESS) continue;
       result=nvmlDeviceGetUtilizationRates(device, &nvmlUtilization);
+      if (result!=NVML_SUCCESS) continue;
       result=nvmlDeviceGetMemoryInfo(device, &nvmlMemory); 
+      if (result!=NVML_SUCCESS) continue;
       if (min_util>nvmlUtilization.gpu) {
           min_util=nvmlUtilization.gpu;
           minid=ci;
@@ -130,6 +140,10 @@ select_work_gpu(int max_gpu, taskhist *th) {
       }
     }
     result = nvmlShutdown();
+    /* no device could be queried */
+    if (minid<0 || maxid<0) {
+      return 0;
+    }
     /* give priority for selection a GPU with max free memory,
        if there is a tie, use min utilization as second criterion */ 
     /* if all have 0 usage, again use random */
@@ -137,7 +151,7 @@ select_work_gpu(int max_gpu, taskhist *th) {
      retval=random_pick(max_gpu,th);
      /* if this value matches previous one, select again */
      pthread_mutex_lock(&th->prev_mutex);
-     while(retval==th->prev) {
+     while(max_gpu>0 && retval==th->prev) {
       retval=random_pick(max_gpu,th);
      }
      th->prev=retval;

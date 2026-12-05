@@ -29,3 +29,6 @@ test/extended_*.*
 */*/*/*.swo
 */*/*/*.out
 */*/*/*.output
+
+*/*/makefiles
+*/*/*/makefiles

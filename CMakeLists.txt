@@ -253,6 +253,17 @@ message (STATUS "WCSLIB_LIBRARIES .......... = ${WCSLIB_LIBRARIES}")
 #--------------------------------------- include directories
 add_subdirectory(src)
 
+#--------------------------------------- unit tests
+# BUILD_TESTING is the standard CTest switch; turn off with -DBUILD_TESTING=OFF.
+# enable_testing() must be called here (top level) so that ctest finds the
+# tests from the root of the build directory.
+option(BUILD_TESTING "Build the unit tests (run with ctest)" ON)
+if(BUILD_TESTING)
+  enable_testing()
+  add_subdirectory(test/unit)
+endif()
+message (STATUS "BUILD_TESTING ............. = ${BUILD_TESTING}")
+
 #-------------------------------- Install pkg-config file
 configure_file(${CMAKE_SOURCE_DIR}/src/lib/libdirac.pc.in ${CMAKE_BINARY_DIR}/libdirac.pc @ONLY)
 install(FILES
