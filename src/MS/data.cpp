@@ -43,8 +43,8 @@ char *Data::TableName = NULL;
 float Data::min_uvcut=0.0f;
 float Data::max_uvcut=100e6;
 float Data::max_uvtaper=0.0f;
-String Data::DataField = "DATA";
-String Data::OutField = "CORRECTED_DATA";
+std::string Data::DataField = "DATA";
+std::string Data::OutField = "CORRECTED_DATA";
 int Data::TileSize = 120;
 int Data::Nt= 6; 
 char *Data::SkyModel=NULL;
@@ -119,7 +119,7 @@ char *Data::portnumber=NULL;
 using namespace Data;
 
 void
-Data::readMSlist(char *fname, vector<string> *msnames) {
+Data::readMSlist(char *fname, vector<std::string> *msnames) {
   cout<<"Reading "<<Data::MSlist<<endl;
      /* multiple MS */
      ifstream infile(fname);
@@ -128,7 +128,7 @@ Data::readMSlist(char *fname, vector<string> *msnames) {
      cout <<"File "<<Data::MSlist<<" does not exist."<<endl;
      exit(1);
     }
-     string buffer;
+     std::string buffer;
      if (infile.is_open()) {
       while(infile.good()) {
        std::getline(infile,buffer);
@@ -230,7 +230,7 @@ Data::readAuxData(const char *fname, Data::IOData *data, Data::LBeam *binfo) {
    readAuxDataFirstPart(ms, data);
 
    MSObservation _obs = ms.observation();
-   ScalarColumn<String> telescope(_obs, MSObservation::columnName(MSObservationEnums::TELESCOPE_NAME));
+   ScalarColumn<std::string> telescope(_obs, MSObservation::columnName(MSObservationEnums::TELESCOPE_NAME));
    std::string tel=telescope(0);
    /* figure out which telescope */
    if (!tel.compare("LOFAR") || !tel.compare("AARTFAAC")) {
@@ -527,18 +527,18 @@ Data::readAuxData(const char *fname, Data::IOData *data, Data::LBeam *binfo) {
 }
 
 void 
-Data::readAuxDataList(vector<string> msnames, Data::IOData *data) {
+Data::readAuxDataList(vector<std::string> msnames, Data::IOData *data) {
     cout<<"Warning: this method is deprecated, use at your own risk"<<endl;
     /* read first filename */
     const char *fname=msnames[0].c_str();
     Table _t=Table(fname);
     Table _ant = Table(_t.keywordSet().asTable("ANTENNA"));
-    ROScalarColumn<String> a1(_ant, "NAME");
+    ScalarColumn<std::string> a1(_ant, "NAME");
     data->N=a1.nrow();
     data->Nbase=data->N*(data->N-1)/2;
     cout <<"Stations: "<<data->N<<" Baselines: "<<data->Nbase<<endl;
 
-    ROScalarColumn<double> timeCol(_t, "INTERVAL"); 
+    ScalarColumn<double> timeCol(_t, "INTERVAL");
     data->deltat=timeCol.get(0);
     data->totalt=(timeCol.nrow()+data->Nbase+data->N-1)/(data->Nbase+data->N);
     int totalt_noauto=(timeCol.nrow()+data->Nbase-1)/(data->Nbase); //if no autocorr present
@@ -562,7 +562,7 @@ Data::readAuxDataList(vector<string> msnames, Data::IOData *data) {
      //sprintf(buff, "%s/SPECTRAL_WINDOW", fname);
      //Table _freq = Table(buff);
      Table _freq = Table(_t1.keywordSet().asTable("SPECTRAL_WINDOW"));
-     ROArrayColumn<double> chan_freq(_freq, "CHAN_FREQ"); 
+     ArrayColumn<double> chan_freq(_freq, "CHAN_FREQ");
      data->Nchan+=chan_freq.shape(0)[0];
      data->NchanMS[cm]=chan_freq.shape(0)[0];
     }
@@ -587,9 +587,9 @@ Data::readAuxDataList(vector<string> msnames, Data::IOData *data) {
      //sprintf(buff, "%s/SPECTRAL_WINDOW", fname);
      //Table _freq = Table(buff);
      Table _freq = Table(_t1.keywordSet().asTable("SPECTRAL_WINDOW"));
-     ROArrayColumn<double> chan_freq(_freq, "CHAN_FREQ"); 
+     ArrayColumn<double> chan_freq(_freq, "CHAN_FREQ");
      /* need channel widths to calculate bandwidth */
-     ROArrayColumn<double> chan_width(_freq, "CHAN_WIDTH"); 
+     ArrayColumn<double> chan_width(_freq, "CHAN_WIDTH");
      for (int ci=0; ci<chan_freq.shape(0)[0]; ci++) {
      data->freqs[ck]=chan_freq(0).data()[ci];
      data->freq0+=data->freqs[ck++];
@@ -616,7 +616,7 @@ void
 Data::loadData(Table ti, Data::IOData iodata, double *fratio) {
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(3);
+    Block<std::string> iv1(3);
     iv1[0] = "TIME";
     iv1[1] = "ANTENNA1";
     iv1[2] = "ANTENNA2";
@@ -647,8 +647,8 @@ Data::loadData(Table ti, Data::IOData iodata, double *fratio) {
     /* counters for finding flagged data ratio */
     int countgood=0; int countbad=0;
     for(int row = 0; row < nrow && row0<iodata.tilesz*iodata.Nbase; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
         Array<Complex> data = dataCol(row);
@@ -783,18 +783,18 @@ void
 Data::loadData(Table ti, Data::IOData iodata, LBeam binfo, double *fratio) {
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(3);
+    Block<std::string> iv1(3);
     iv1[0] = "TIME";
     iv1[1] = "ANTENNA1";
     iv1[2] = "ANTENNA2";
     Table t=ti.sort(iv1,Sort::Ascending);
 
-    ROScalarColumn<int> a1(t, "ANTENNA1"), a2(t, "ANTENNA2");
+    ScalarColumn<int> a1(t, "ANTENNA1"), a2(t, "ANTENNA2");
     /* only read only access for input */
-    ROArrayColumn<Complex> dataCol(t, Data::DataField);
-    ROArrayColumn<double> uvwCol(t, "UVW"); 
-    ROArrayColumn<bool> flagCol(t, "FLAG");
-    ROScalarColumn<double> tut(t,"TIME");
+    ArrayColumn<Complex> dataCol(t, Data::DataField);
+    ArrayColumn<double> uvwCol(t, "UVW");
+    ArrayColumn<bool> flagCol(t, "FLAG");
+    ScalarColumn<double> tut(t,"TIME");
     int n_corr=dataCol.shape(0)[0];
     assert(n_corr==4 || n_corr==2);
 
@@ -816,11 +816,11 @@ Data::loadData(Table ti, Data::IOData iodata, LBeam binfo, double *fratio) {
     /* counters for finding flagged data ratio */
     int countgood=0; int countbad=0;
     /* get antenna pair of first row for recording time */
-    uInt ant_i=a1(0);
-    uInt ant_j=a2(0);
+    unsigned int ant_i=a1(0);
+    unsigned int ant_j=a2(0);
     for(int row = 0; row < nrow && row0<iodata.tilesz*iodata.Nbase; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         if (i==ant_i && j==ant_j) {/* baseline ant_i-ant_j to extract time */
          double tt=tut(row);
          /* convert MJD (s) to JD (days) */
@@ -965,7 +965,7 @@ void
 Data::loadDataList(vector<MSIter*> msitr, Data::IOData iodata, double *fratio) {
     Table ti=msitr[0]->table();
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(3);
+    Block<std::string> iv1(3);
     iv1[0] = "TIME";
     iv1[1] = "ANTENNA1";
     iv1[2] = "ANTENNA2";
@@ -1007,8 +1007,8 @@ Data::loadDataList(vector<MSIter*> msitr, Data::IOData iodata, double *fratio) {
 
     int row0=0;
     for(int row = 0; row < nrow; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
         Matrix<double> uvw = uvwCol(row);
@@ -1131,7 +1131,7 @@ void
 Data::loadDataMinibatch(Table ti, Data::IOData iodata, int minibatch, double *fratio) {
 
     /* first iterate to the right minibatch */ 
-    Block<String> ivl(1); ivl[0]="TIME"; 
+    Block<std::string> ivl(1); ivl[0]="TIME";
     TableIterator tit(ti,ivl);
     /* till which timeslot should we iterate ? */
     int tillts=minibatch*iodata.tilesz;
@@ -1142,7 +1142,7 @@ Data::loadDataMinibatch(Table ti, Data::IOData iodata, int minibatch, double *fr
     }
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(2);
+    Block<std::string> iv1(2);
     iv1[0] = "ANTENNA1";
     iv1[1] = "ANTENNA2";
 
@@ -1170,8 +1170,8 @@ Data::loadDataMinibatch(Table ti, Data::IOData iodata, int minibatch, double *fr
     int nrow=t.nrow();
     int row0=rowoffset; /* begin with right offset in iodata */
     for(int row = 0; row < nrow && row0<iodata.tilesz*iodata.Nbase; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
         Array<Complex> data = dataCol(row);
@@ -1260,7 +1260,7 @@ void
 Data::loadDataMinibatch(Table ti, Data::IOData iodata, LBeam binfo, int minibatch, double *fratio) {
 
     /* first iterate to the right minibatch */
-    Block<String> ivl(1); ivl[0]="TIME";
+    Block<std::string> ivl(1); ivl[0]="TIME";
     TableIterator tit(ti,ivl);
     /* till which timeslot should we iterate ? */
     int tillts=minibatch*iodata.tilesz;
@@ -1271,7 +1271,7 @@ Data::loadDataMinibatch(Table ti, Data::IOData iodata, LBeam binfo, int minibatc
     }
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(2);
+    Block<std::string> iv1(2);
     iv1[0] = "ANTENNA1";
     iv1[1] = "ANTENNA2";
 
@@ -1303,11 +1303,11 @@ Data::loadDataMinibatch(Table ti, Data::IOData iodata, LBeam binfo, int minibatc
     int rowt=rowtoffset;
 
     /* get antenna pair of first row for recording time */
-    uInt ant_i=a1(0);
-    uInt ant_j=a2(0);
+    unsigned int ant_i=a1(0);
+    unsigned int ant_j=a2(0);
     for(int row = 0; row < nrow && row0<iodata.tilesz*iodata.Nbase; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         if (i==ant_i && j==ant_j) {/* use baseline ant_i-ant_j to extract time */
          double tt=tut(row);
          /* convert MJD (s) to JD (days) */
@@ -1405,7 +1405,7 @@ void
 Data::writeData(Table ti, Data::IOData iodata) {
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(3);
+    Block<std::string> iv1(3);
     iv1[0] = "TIME";
     iv1[1] = "ANTENNA1";
     iv1[2] = "ANTENNA2";
@@ -1425,8 +1425,8 @@ Data::writeData(Table ti, Data::IOData iodata) {
     int row0=0;
     IPosition pos(2,n_corr,iodata.Nchan);
     for(int row = 0; row < nrow; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
         Array<Complex> data = dataCol(row);
@@ -1456,7 +1456,7 @@ void
 Data::writeDataList(vector<MSIter*> msitr, Data::IOData iodata) {
     Table ti=msitr[0]->table();
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(3);
+    Block<std::string> iv1(3);
     iv1[0] = "TIME";
     iv1[1] = "ANTENNA1";
     iv1[2] = "ANTENNA2";
@@ -1478,8 +1478,8 @@ Data::writeDataList(vector<MSIter*> msitr, Data::IOData iodata) {
 
     int row0=0;
     for(int row = 0; row < nrow; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
   int chanoff=0;
@@ -1516,7 +1516,7 @@ void
 Data::writeDataMinibatch(Table ti, Data::IOData iodata, int minibatch) {
 
     /* first iterate to the right minibatch */
-    Block<String> ivl(1); ivl[0]="TIME";
+    Block<std::string> ivl(1); ivl[0]="TIME";
     TableIterator tit(ti,ivl);
     /* till which timeslot should we iterate ? */
     int tillts=minibatch*iodata.tilesz;
@@ -1527,7 +1527,7 @@ Data::writeDataMinibatch(Table ti, Data::IOData iodata, int minibatch) {
     }
 
     /* sort input table by ant1 and ant2 */
-    Block<String> iv1(2);
+    Block<std::string> iv1(2);
     iv1[0] = "ANTENNA1";
     iv1[1] = "ANTENNA2";
 
@@ -1550,8 +1550,8 @@ Data::writeDataMinibatch(Table ti, Data::IOData iodata, int minibatch) {
     int row0=rowoffset;
     IPosition pos(2,n_corr,iodata.Nchan);
     for(int row = 0; row < nrow; row++) {
-        uInt i = a1(row); //antenna1 
-        uInt j = a2(row); //antenna2
+        unsigned int i = a1(row); //antenna1
+        unsigned int j = a2(row); //antenna2
         /* only work with cross correlations */
         if (i!=j) {
         Array<Complex> data = dataCol(row);

@@ -25,6 +25,7 @@
 #include <string.h>
 #include <pthread.h>
 
+#include <complex>
 #include <map>
 #include <string>
 #include <cstring>
@@ -407,7 +408,8 @@ sagecal_master(int argc, char **argv) {
      /* find product Phik*Phik^H (2Gx2G) and add up */
      for (int ci=0; ci<iodata.M; ci++) {
        /* C= alpha * op(A)*op(B)+beta * C */
-       my_zgemm('N','C',2*G,2*G,2,1.0+_Complex_I*0.0,&Phi[ci*2*G*2],2*G,&Phi[ci*2*G*2],2*G,1.0+_Complex_I*0.0,Phikk,2*G);
+       constexpr __complex__ double one = 1.0;
+       my_zgemm('N','C',2*G,2*G,2,one,&Phi[ci*2*G*2],2*G,&Phi[ci*2*G*2],2*G,one,Phikk,2*G);
      }
      /* add \lambda I to Phikk */
      for (int ci=0; ci<2*G; ci++) {
@@ -931,7 +933,9 @@ sagecal_master(int argc, char **argv) {
            /* 3. update Zbar from Zspat, Z_k = Z Phi_k */
            /* Note the row ordering is 2*N*Npoly x 2 x M (each M has 2 cols) */
            for (int cm=0; cm<iodata.M; cm++) {
-             my_zgemm('N','N',2*Npoly*iodata.N,2,2*G,1.0+_Complex_I*0.0,Zspat,2*Npoly*iodata.N,&Phi[cm*2*G*2],2*G,0.0+_Complex_I*0.0,&Zbar[cm*2*Npoly*iodata.N*2],2*Npoly*iodata.N);
+            constexpr __complex__ double zero = 0.0;
+            constexpr __complex__ double one = 1.0;
+             my_zgemm('N','N',2*Npoly*iodata.N,2,2*G,one,Zspat,2*Npoly*iodata.N,&Phi[cm*2*G*2],2*G,zero,&Zbar[cm*2*Npoly*iodata.N*2],2*Npoly*iodata.N);
            }
            /* 4. update X comparing Zbar, Z */
            /* Zerr=Z-Zbar */
