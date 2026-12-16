@@ -110,9 +110,9 @@ namespace Data
     void readAuxData(const char *fname, IOData *data);
     void readAuxData(const char *fname, IOData *data, LBeam *binfo);
 
-    void readAuxDataList(vector<string> msnames, IOData *data);
+    void readAuxDataList(vector<std::string> msnames, IOData *data);
 
-    void readMSlist(char *fname, vector<string> *msnames);
+    void readMSlist(char *fname, vector<std::string> *msnames);
     /* load data using MS Iterator */
     void loadData(Table t, IOData iodata, double *fratio);
     void loadData(Table t, IOData iodata, LBeam binfo, double *fratio);
@@ -143,8 +143,8 @@ namespace Data
     extern float min_uvcut;
     extern float max_uvcut;
     extern float max_uvtaper;
-    extern casacore::String DataField; /* input column DATA/CORRECTED_DATA */
-    extern casacore::String OutField; /* output column DATA/CORRECTED_DATA */
+    extern std::string DataField; /* input column DATA/CORRECTED_DATA */
+    extern std::string OutField; /* output column DATA/CORRECTED_DATA */
     extern int TileSize; //Tile size
     extern int Nt; /* no of worker threads */
     extern char *SkyModel; /* sky model file */
