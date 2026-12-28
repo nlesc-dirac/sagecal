@@ -58,25 +58,24 @@ mat_vec(const cuFloatComplex *__restrict__ a, const cuFloatComplex *__restrict__
    C: 4x4 complex,
    C=[a_11 B, a_12 B;  = [a0 B, a1 B;
       a_21 B, a_22 B]     a2 B, a3 B]
-   matrices A, B in row major order,
-   C in column major order */
+   matrices A, B, C in row major order */
 static __device__ void
 kron_ab(const cuFloatComplex*__restrict__ a, const cuFloatComplex *__restrict__ b, cuFloatComplex *__restrict__ c) {
   c[0]=cuCmulf(a[0],b[0]);
-  c[1]=cuCmulf(a[0],b[2]);
-  c[2]=cuCmulf(a[2],b[0]);
-  c[3]=cuCmulf(a[2],b[2]);
-  c[4]=cuCmulf(a[0],b[1]);
+  c[1]=cuCmulf(a[0],b[1]);
+  c[2]=cuCmulf(a[1],b[0]);
+  c[3]=cuCmulf(a[1],b[1]);
+  c[4]=cuCmulf(a[0],b[2]);
   c[5]=cuCmulf(a[0],b[3]);
-  c[6]=cuCmulf(a[2],b[1]);
-  c[7]=cuCmulf(a[2],b[3]);
-  c[8]=cuCmulf(a[1],b[0]);
-  c[9]=cuCmulf(a[1],b[2]);
+  c[6]=cuCmulf(a[1],b[2]);
+  c[7]=cuCmulf(a[1],b[3]);
+  c[8]=cuCmulf(a[2],b[0]);
+  c[9]=cuCmulf(a[2],b[1]);
   c[10]=cuCmulf(a[3],b[0]);
-  c[11]=cuCmulf(a[3],b[2]);
-  c[12]=cuCmulf(a[1],b[1]);
-  c[13]=cuCmulf(a[1],b[3]);
-  c[14]=cuCmulf(a[3],b[1]);
+  c[11]=cuCmulf(a[3],b[1]);
+  c[12]=cuCmulf(a[2],b[2]);
+  c[13]=cuCmulf(a[2],b[3]);
+  c[14]=cuCmulf(a[3],b[2]);
   c[15]=cuCmulf(a[3],b[3]);
 }
 
@@ -418,14 +417,14 @@ kernel_d_residuals(int B, int N, int T, int F, const double *__restrict__ p, int
     // fill all columns of dR for this station pair
     if (sta1>=0 && sta2>=0) {
       /* -C^T */
-      C[0].x=__ldg(&coh[8*n]);
-      C[0].y=__ldg(&coh[8*n+1]);
-      C[2].x=__ldg(&coh[8*n+2]);
-      C[2].y=__ldg(&coh[8*n+3]);
-      C[1].x=__ldg(&coh[8*n+4]);
-      C[1].y=__ldg(&coh[8*n+5]);
-      C[3].x=__ldg(&coh[8*n+6]);
-      C[3].y=__ldg(&coh[8*n+7]);
+      C[0].x=-__ldg(&coh[8*n]);
+      C[0].y=-__ldg(&coh[8*n+1]);
+      C[2].x=-__ldg(&coh[8*n+2]);
+      C[2].y=-__ldg(&coh[8*n+3]);
+      C[1].x=-__ldg(&coh[8*n+4]);
+      C[1].y=-__ldg(&coh[8*n+5]);
+      C[3].x=-__ldg(&coh[8*n+6]);
+      C[3].y=-__ldg(&coh[8*n+7]);
 
     /* find out which chunk to select from p : 0,1..nchunk-1 */
     int chunk=(n)/((B+nchunk-1)/nchunk);

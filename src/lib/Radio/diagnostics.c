@@ -710,12 +710,13 @@ hessian_influence_threadfn(void *data) {
 
     /* flagged values will have 0, add to diagonal 1, for conditioning */
     for (int ci=0; ci<4*t->N; ci++) {
-       hess[ci*2*4*t->N+ci*2]=(abs(hess[ci*2*4*t->N+ci*2])<1e-5f? 1.0f:hess[ci*2*4*t->N+ci*2]);
+       hess[ci*2*4*t->N+ci*2]=(fabsf(hess[ci*2*4*t->N+ci*2])<1e-5f? 1.0f:hess[ci*2*4*t->N+ci*2]);
     }
 
     /* also add component based on spectral basis to the Hessian */
     /* this part done on the CPU */
-    if (hess_add_flag) {
+    /* rho<=0 : no consensus constraint for this cluster, nothing to add */
+    if (hess_add_flag && t->rho[ncl]>0.0) {
       /* code at analysis_uvwdir.m ln 170-180 */
      /* Bpoly: 1 x Npoly, row vector
       * Bf = kron(Bpoly, I_2N) : 2N x 2N*Npoly 
@@ -723,23 +724,27 @@ hessian_influence_threadfn(void *data) {
      * BfP= Bf x P : 2N x 2N,
     * BfP=kron(Bpoly,I_2N) x kron(Binv, I_2N) x kron(Bpoly,I_2N)^T
     * =kron(BpolyxBinvxBpoly^T,I_2N) : 2N x 2N
-    * F = I_2N - BfP : 2N x 2N, note that rho does not appear (cancel out) 
+    * F = I_2N - rho x BfP : 2N x 2N, note that Binv is the inverse of a sum
+    * weighted by rho, so rho is needed here to cancel that scale,
     so we only need to calculate Bpoly x Binv x Bpoly^T in full matrix operations */
      double *Bibf;
      if ((Bibf=(double*)calloc((size_t)t->Npoly,sizeof(double)))==0) {
       fprintf(stderr,"%s: %d: No free memory\n",__FILE__,__LINE__);
       exit(1);
      }
-     /* Binv x Bpoly^T : at ncl offset, might differ if M!=Mt, but since same basis is used for all directions, ok */
-     my_dgemv('N',t->Npoly,t->Npoly,1.0,&t->Binv[ncl*t->Npoly*t->Npoly],t->Npoly,t->Bpoly,1,0.0,Bibf,1);
+     /* Binv x Bpoly^T : Binv has Mt (effective clusters) blocks, and depends on rho,
+      * so find the block matching this cluster (first chunk, all chunks have equal rho) */
+     int nclt=t->carr[ncl].p[0]/(8*t->N);
+     my_dgemv('N',t->Npoly,t->Npoly,1.0,&t->Binv[nclt*t->Npoly*t->Npoly],t->Npoly,t->Bpoly,1,0.0,Bibf,1);
      /* Bpoly x (Binv x Bpoly) */
      double bfBibf=my_ddot(t->Npoly,t->Bpoly,Bibf);
-     /* diagonal value of F=I_2N-BfP */
-     double Fd=1.0-bfBibf;
+     /* diagonal value of F=I_2N-rho x BfP */
+     double Fd=1.0-t->rho[ncl]*bfBibf;
      /* diagonal of F^H F (2N values)*/
      double Fdd = Fd*Fd;
      /* F'*F*(I_2N + pinv(I_2N-F'*F)*F'*F) (2N values) */
-     double Fd1=Fdd*(1+Fdd/(1-Fdd));
+     /* use pseudo inverse, so 1/(1-Fdd) -> 0 when Fdd -> 1 */
+     double Fd1=(fabs(1.0-Fdd)>1e-12? Fdd*(1.0+Fdd/(1.0-Fdd)) : Fdd);
      /* hessian addition = 0.5*rho*kron(I_2,diag(Fd1)) (4N x 4N) */
      /* = 2x2N diagonal terms =0.5*rho*Fd1 */
 
@@ -973,9 +978,10 @@ find_eigenvalues(int Nbase, int tilesz, float *dR, double *x, taskhist *hst) {
     checkCudaError(err,__FILE__,__LINE__);
     err=cudaMemcpy(Ev,dE,2*Nbase*sizeof(float),cudaMemcpyDeviceToHost);
     checkCudaError(err,__FILE__,__LINE__);
-    float_to_double(Evd,Ev,2*Nbase*sizeof(float),1);
-    my_dcopy(Nbase,&Evd[0],1,&x[2*corr],8);
-    my_dcopy(Nbase,&Evd[Nbase],1,&x[2*corr+1],8);
+    float_to_double(Evd,Ev,2*Nbase,1);
+    /* complex eigenvalues, stored as (re,im) pairs */
+    my_dcopy(Nbase,&Evd[0],2,&x[2*corr],8);
+    my_dcopy(Nbase,&Evd[1],2,&x[2*corr+1],8);
   }
 
   //replicate first tile of x if tilesz>1
