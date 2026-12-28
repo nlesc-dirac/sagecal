@@ -495,6 +495,8 @@ run_fullbatch_calibration(void) {
 #endif /* !HAVE_CUDA */
 #ifdef HAVE_CUDA
         bfgsfit_visibilities_gpu(iodata.u,iodata.v,iodata.w,xfreq,iodata.N,iodata.Nbase,iodata.tilesz,barr,carr,coh,M,Mt,iodata.freqs[ci],deltafch,pfreq,Data::min_uvcut,Data::Nt,Data::max_lbfgs,Data::lbfgs_m,Data::gpu_threads,Data::solver_mode,mean_nu,&res_00,&res_01);
+        /* diagnostics need the data, and subtract the model themselves */
+        if (!Data::DoDiag)
 #endif /* HAVE_CUDA */
         calculate_residuals(iodata.u,iodata.v,iodata.w,pfreq,&iodata.xo[ci*iodata.Nbase*iodata.tilesz*8],iodata.N,iodata.Nbase,iodata.tilesz,barr,carr,M,iodata.freqs[ci],deltafch,iodata.deltat,iodata.dec0,Data::Nt,Data::ccid,Data::rho);
       }
@@ -512,7 +514,10 @@ run_fullbatch_calibration(void) {
      }
 #endif
 #ifdef HAVE_CUDA
-    if (GPUpredict) {
+    if (Data::DoDiag) {
+     /* residuals are not calculated here, because calculate_diagnostics_gpu()
+        below needs the data, and subtracts the model itself */
+    } else if (GPUpredict) {
       calculate_residuals_multifreq_withbeam_gpu(iodata.u,iodata.v,iodata.w,p,iodata.xo,iodata.N,iodata.Nbase,iodata.tilesz,barr,carr,M,iodata.freqs,iodata.Nchan,iodata.deltaf,iodata.deltat,iodata.dec0,
        beam.bfType,beam.b_ra0,beam.b_dec0,beam.p_ra0,beam.p_dec0,iodata.freq0,beam.sx,beam.sy,beam.time_utc,beam.Nelem,beam.xx,beam.yy,beam.zz,&ecoeff,doBeam,Data::Nt,Data::ccid,Data::rho,Data::phaseOnly);
     } else {

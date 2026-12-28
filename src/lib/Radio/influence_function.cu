@@ -58,25 +58,24 @@ mat_vec(const cuFloatComplex *__restrict__ a, const cuFloatComplex *__restrict__
    C: 4x4 complex,
    C=[a_11 B, a_12 B;  = [a0 B, a1 B;
       a_21 B, a_22 B]     a2 B, a3 B]
-   matrices A, B in row major order,
-   C in column major order */
+   matrices A, B, C in row major order */
 static __device__ void
 kron_ab(const cuFloatComplex*__restrict__ a, const cuFloatComplex *__restrict__ b, cuFloatComplex *__restrict__ c) {
   c[0]=cuCmulf(a[0],b[0]);
-  c[1]=cuCmulf(a[0],b[2]);
-  c[2]=cuCmulf(a[2],b[0]);
-  c[3]=cuCmulf(a[2],b[2]);
-  c[4]=cuCmulf(a[0],b[1]);
+  c[1]=cuCmulf(a[0],b[1]);
+  c[2]=cuCmulf(a[1],b[0]);
+  c[3]=cuCmulf(a[1],b[1]);
+  c[4]=cuCmulf(a[0],b[2]);
   c[5]=cuCmulf(a[0],b[3]);
-  c[6]=cuCmulf(a[2],b[1]);
-  c[7]=cuCmulf(a[2],b[3]);
-  c[8]=cuCmulf(a[1],b[0]);
-  c[9]=cuCmulf(a[1],b[2]);
+  c[6]=cuCmulf(a[1],b[2]);
+  c[7]=cuCmulf(a[1],b[3]);
+  c[8]=cuCmulf(a[2],b[0]);
+  c[9]=cuCmulf(a[2],b[1]);
   c[10]=cuCmulf(a[3],b[0]);
-  c[11]=cuCmulf(a[3],b[2]);
-  c[12]=cuCmulf(a[1],b[1]);
-  c[13]=cuCmulf(a[1],b[3]);
-  c[14]=cuCmulf(a[3],b[1]);
+  c[11]=cuCmulf(a[3],b[1]);
+  c[12]=cuCmulf(a[2],b[2]);
+  c[13]=cuCmulf(a[2],b[3]);
+  c[14]=cuCmulf(a[3],b[2]);
   c[15]=cuCmulf(a[3],b[3]);
 }
 
@@ -300,8 +299,8 @@ kernel_d_solutions(int B, int N, int T, int F, const double *__restrict__ p, int
    ...
    AdV[col*4*N*2+row*4*2+6]+1j*AdV[col*4*N*2+row*4*2+7] 
 
-   station p maps to two row blocks in each column of size 4N
-   p*2:p*2+1 and 2*N+p*2:2*N+p*2+1
+   station p maps to one block of 4 rows in each column of size 4N,
+   p*4:p*4+3, this has to match the row/column order of the Hessian
   */
   cuFloatComplex A[4],G2[4],C[4],H[16],I2[4];
   I2[0].x=1.0f;
@@ -362,8 +361,8 @@ kernel_d_solutions(int B, int N, int T, int F, const double *__restrict__ p, int
          product_r+=H[4*row+col].x-H[4*row+col].y;
          product_i+=H[4*row+col].x+H[4*row+col].y;
         }
-        atomicAdd(&AdV[bl*4*N*2+sta1*2*2+2*row],product_r);
-        atomicAdd(&AdV[bl*4*N*2+sta1*2*2+2*row+1],product_i);
+        atomicAdd(&AdV[bl*4*N*2+sta1*4*2+2*row],product_r);
+        atomicAdd(&AdV[bl*4*N*2+sta1*4*2+2*row+1],product_i);
       }
       for (int row=0; row<2; row++) {
         float product_r=0.0f;
@@ -372,8 +371,8 @@ kernel_d_solutions(int B, int N, int T, int F, const double *__restrict__ p, int
          product_r+=H[4*(row+2)+col].x-H[4*(row+2)+col].y;
          product_i+=H[4*(row+2)+col].x+H[4*(row+2)+col].y;
         }
-        atomicAdd(&AdV[bl*4*N*2+N*2*2+sta1*2*2+2*row],product_r);
-        atomicAdd(&AdV[bl*4*N*2+N*2*2+sta1*2*2+2*row+1],product_i);
+        atomicAdd(&AdV[bl*4*N*2+sta1*4*2+4+2*row],product_r);
+        atomicAdd(&AdV[bl*4*N*2+sta1*4*2+4+2*row+1],product_i);
       }
     }
   }
@@ -393,8 +392,8 @@ kernel_d_residuals(int B, int N, int T, int F, const double *__restrict__ p, int
    the column corresponding to the baseline (i.e. diagonal terms) */
   /* dR : 2*4Bt x Bt, B=BtxT, Bt=B/T=N(N-1)/2 */
   /* in dJ
-   station p maps to two row blocks in each column of size 4N
-   p*2:p*2+1 and 2*N+p*2:2*N+p*2+1
+   station p maps to one block of 4 rows in each column of size 4N,
+   p*4:p*4+3, this has to match the row/column order of the Hessian
   */
   cuFloatComplex A[4],J[4],G2[4],C[4],H[16],I2[4];
   I2[0].x=1.0f;
@@ -418,14 +417,14 @@ kernel_d_residuals(int B, int N, int T, int F, const double *__restrict__ p, int
     // fill all columns of dR for this station pair
     if (sta1>=0 && sta2>=0) {
       /* -C^T */
-      C[0].x=__ldg(&coh[8*n]);
-      C[0].y=__ldg(&coh[8*n+1]);
-      C[2].x=__ldg(&coh[8*n+2]);
-      C[2].y=__ldg(&coh[8*n+3]);
-      C[1].x=__ldg(&coh[8*n+4]);
-      C[1].y=__ldg(&coh[8*n+5]);
-      C[3].x=__ldg(&coh[8*n+6]);
-      C[3].y=__ldg(&coh[8*n+7]);
+      C[0].x=-__ldg(&coh[8*n]);
+      C[0].y=-__ldg(&coh[8*n+1]);
+      C[2].x=-__ldg(&coh[8*n+2]);
+      C[2].y=-__ldg(&coh[8*n+3]);
+      C[1].x=-__ldg(&coh[8*n+4]);
+      C[1].y=-__ldg(&coh[8*n+5]);
+      C[3].x=-__ldg(&coh[8*n+6]);
+      C[3].y=-__ldg(&coh[8*n+7]);
 
     /* find out which chunk to select from p : 0,1..nchunk-1 */
     int chunk=(n)/((B+nchunk-1)/nchunk);
@@ -447,16 +446,16 @@ kernel_d_residuals(int B, int N, int T, int F, const double *__restrict__ p, int
 
     /* dJ row block p(=sta1), column : bl all columns 0...Bt-1 */
     /* row major H */
-    /* find product H dJ[p*2:p*2+1 and 2*N+p*2:2*N+p*2+1] */
+    /* find product H dJ[p*4:p*4+3] */
     /* cf line 36 of Dresiduals_uvw.m */
-    J[0].x=__ldg(&dJ[bl*N*8+sta1*2*2]);
-    J[0].y=__ldg(&dJ[bl*N*8+sta1*2*2+1]);
-    J[1].x=__ldg(&dJ[bl*N*8+sta1*2*2+2]);
-    J[1].y=__ldg(&dJ[bl*N*8+sta1*2*2+3]);
-    J[2].x=__ldg(&dJ[bl*N*8+N*2*2+sta1*2*2]);
-    J[2].y=__ldg(&dJ[bl*N*8+N*2*2+sta1*2*2+1]);
-    J[3].x=__ldg(&dJ[bl*N*8+N*2*2+sta1*2*2+2]);
-    J[3].y=__ldg(&dJ[bl*N*8+N*2*2+sta1*2*2+3]);
+    J[0].x=__ldg(&dJ[bl*N*8+sta1*4*2]);
+    J[0].y=__ldg(&dJ[bl*N*8+sta1*4*2+1]);
+    J[1].x=__ldg(&dJ[bl*N*8+sta1*4*2+2]);
+    J[1].y=__ldg(&dJ[bl*N*8+sta1*4*2+3]);
+    J[2].x=__ldg(&dJ[bl*N*8+sta1*4*2+4]);
+    J[2].y=__ldg(&dJ[bl*N*8+sta1*4*2+5]);
+    J[3].x=__ldg(&dJ[bl*N*8+sta1*4*2+6]);
+    J[3].y=__ldg(&dJ[bl*N*8+sta1*4*2+7]);
     mat_vec(H,J,A);
     /* fill to dR[n*8:n*8+7, 4*n:4*n], need to use atomicAdd as
         n is not unique (also the column) 
